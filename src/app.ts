@@ -23,8 +23,22 @@ export function sampleDesk(): Desk {
   };
 }
 
-// Only the page this server serves may call it. A proxy can rewrite Host, so the browser's own Sec-Fetch-Site
-// counts too. A client that is not a browser sends no Origin.
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+// StackBlitz previews reach the server under this domain.
+const PREVIEW_DOMAIN = '.webcontainer.io';
+
+// A hostile domain can be pointed at 127.0.0.1 (DNS rebinding). Its requests still carry its own name in Host, so
+// any name this server does not know is refused.
+function knownHost({ headers }: IncomingMessage): boolean {
+  if (!headers.host || !URL.canParse(`http://${headers.host}`)) {
+    return false;
+  }
+  const { hostname } = new URL(`http://${headers.host}`);
+  return LOOPBACK.has(hostname) || hostname.endsWith(PREVIEW_DOMAIN);
+}
+
+// Only the page this server serves may call it. The preview's proxy can rewrite Host, so the browser's own
+// Sec-Fetch-Site counts too. A client that is not a browser sends no Origin.
 function fromOwnPage({ headers }: IncomingMessage): boolean {
   if (!headers.origin || headers['sec-fetch-site'] === 'same-origin') {
     return true;
@@ -51,8 +65,17 @@ async function handleMcp(desk: Desk, request: IncomingMessage, response: ServerR
 
 export function createApp(desk: Desk = sampleDesk()): Server {
   return createServer((request, response) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
     const answer = async () => {
+      if (!knownHost(request)) {
+        response.writeHead(403).end();
+        return;
+      }
+      const target = request.url ?? '/';
+      if (!URL.canParse(target, 'http://localhost')) {
+        response.writeHead(400).end();
+        return;
+      }
+      const { pathname } = new URL(target, 'http://localhost');
       if (pathname === '/api/mcp') {
         return handleMcp(desk, request, response);
       }

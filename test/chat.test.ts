@@ -2,6 +2,7 @@
 // MCP server are real. The model is a script, so each case is repeatable and needs no account.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, test } from 'node:test';
 import { McpToolSource, createApprovalMemory, runConversation } from '@tensorpass/aiconnect';
@@ -113,4 +114,23 @@ test('a second plan with the same name is refused', async () => {
 test('another site cannot call the server', async () => {
   const response = await fetch(endpoint, { method: 'POST', headers: { origin: 'https://evil.example' }, body: '{}' });
   assert.equal(response.status, 403);
+});
+
+// fetch cannot send a chosen Host or a malformed path, so these go through node:http.
+async function rawStatus(path: string, headers: Record<string, string> = {}) {
+  const sent = request({ host: '127.0.0.1', port: new URL(endpoint).port, path, headers }).end();
+  const [response] = await once(sent, 'response');
+  response.resume();
+  return response.statusCode;
+}
+
+test('a rebound domain cannot read the desk', async () => {
+  assert.equal(await rawStatus('/api/desk', { host: 'evil.example', 'sec-fetch-site': 'same-origin' }), 403);
+  assert.equal(await rawStatus('/api/desk', { host: 'evilwebcontainer.io' }), 403);
+  assert.equal(await rawStatus('/api/desk'), 200);
+});
+
+test('a malformed path gets 400 and the server stays up', async () => {
+  assert.equal(await rawStatus('//'), 400);
+  assert.equal(await rawStatus('/api/desk'), 200);
 });

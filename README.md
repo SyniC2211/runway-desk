@@ -40,5 +40,5 @@ npm run typecheck
 
 ## Limits
 
-- The company is sample data, held in memory. Everyone on one server shares the board, and a restart clears it.
+- The company is sample data, held in memory, and a restart clears it. There is no sign in, so the server listens on this machine only.
 - Revenue compounds monthly and costs stay flat. Tax, payment delays and debt are left out. It is an estimate, not financial advice.
