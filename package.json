@@ -21,10 +21,6 @@
   "devDependencies": {
     "@tensorpass/aiconnect": "0.1.26",
     "@types/node": "22.20.8",
-    "typescript": "7.1.2"
-  },
-  "stackblitz": {
-    "installDependencies": false,
-    "startCommand": "npm install --omit=dev && npm start"
+    "typescript": "5.9.3"
   }
 }
