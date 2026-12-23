@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Runway Desk</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1.26/dist/aiconnect-elements.js" defer></script>
+    <style>
+      :root { color-scheme: light; --ink: #17211c; --muted: #5a675f; --line: #d9ded8; --accent: #1d6b4a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f7f8f4; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+      main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; max-width: 1120px;
+        margin: 0 auto; padding: 48px 24px; }
+      h1 { margin: 0 0 8px; font-size: 36px; line-height: 1.1; letter-spacing: -0.02em; }
+      h2 { margin: 32px 0 8px; font-size: 16px; }
+      p { margin: 0; color: var(--muted); }
+      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      th, td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+      td { text-align: right; }
+      tr.total > * { font-weight: 600; }
+      ul { margin: 0; padding: 0; list-style: none; }
+      li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+      li strong { color: var(--accent); white-space: nowrap; }
+      li span { overflow-wrap: anywhere; }
+      aiconnect-chat { --aic-inline-height: 640px; min-width: 0; }
+      @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 16px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>How long does the money last?</h1>
+        <p>Ask in plain words. The AI reads this sample company's numbers and runs the projection on the server.
+          It asks you before it saves anything.</p>
+        <h2>Today</h2>
+        <table><tbody id="finances"></tbody></table>
+        <h2>Saved plans</h2>
+        <ul id="plans"></ul>
+        <p id="empty">None yet. Try a change in the chat, then ask it to save the plan.</p>
+      </section>
+      <aiconnect-chat variant="inline" mcp="/api/mcp" heading="Runway Desk" credit
+        system="You help a founder understand their company's runway. Call get_finances first. Get every projected number from project_runway and never work one out yourself. State your assumptions in one line. Call save_plan only when the visitor asks to save. Give estimates, not financial advice. Answer in the visitor's language, in a few short sentences."
+        suggestions='["How many months do we have?", "What if we hire an engineer at $6,000 a month from month 3?", "Cut contractors and save it as Lean plan"]'
+        tool-labels='{"get_finances": "Reading the finances", "project_runway": "Projecting the runway", "save_plan": "Saving the plan"}'></aiconnect-chat>
+    </main>
+    <script type="module">
+      // Saving always shows a card, even if the visitor picks a mode that approves the rest.
+      document.querySelector('aiconnect-chat').approval = {
+        mode: 'ask',
+        rules: [{ tool: 'save_plan', effect: 'ask' }],
+      };
+
+      const REFRESH_MS = 2000;
+      const element = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+
+      function row(label, value, className = '') {
+        const tr = document.createElement('tr');
+        tr.className = className;
+        const th = element('th', label);
+        th.scope = 'row';
+        tr.append(th, element('td', value));
+        return tr;
+      }
+
+      let shown = '';
+      async function refresh() {
+        const response = await fetch('/api/desk');
+        const body = await response.text();
+        if (!response.ok || body === shown) return;
+        shown = body;
+        const { finances, plans } = JSON.parse(body);
+        const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: finances.currency, maximumFractionDigits: 0 });
+        const total = finances.costs.reduce((all, cost) => all + cost.monthly, 0);
+        document.querySelector('#finances').replaceChildren(
+          row('Cash', money.format(finances.cash)),
+          row(`Revenue a month, growing ${finances.monthlyGrowthPct}%`, money.format(finances.monthlyRevenue)),
+          ...finances.costs.map((cost) => row(cost.name, money.format(cost.monthly))),
+          row('Costs a month', money.format(total), 'total'),
+        );
+        document.querySelector('#plans').replaceChildren(...plans.map((plan) => {
+          const li = document.createElement('li');
+          li.append(
+            element('span', plan.name),
+            element('strong', plan.runwayMonths === null ? '60+ months' : `${plan.runwayMonths} months`),
+          );
+          return li;
+        }));
+        document.querySelector('#empty').hidden = plans.length > 0;
+      }
+
+      const poll = () => refresh().catch(console.error).finally(() => setTimeout(poll, REFRESH_MS));
+      poll();
+    </script>
+  </body>
+</html>

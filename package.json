@@ -1,0 +1,26 @@
+{
+  "name": "runway-desk",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Ask an AI how long the money lasts. The model talks, tested code does the maths, and nothing is saved without approval.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx server.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "tsx": "4.23.16",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tensorpass/aiconnect": "0.1.26",
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}
