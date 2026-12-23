@@ -11,7 +11,8 @@
   "scripts": {
     "start": "tsx server.ts",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "eval": "tsx eval/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

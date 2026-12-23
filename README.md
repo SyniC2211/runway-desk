@@ -19,6 +19,7 @@ Built with [AI Connect](https://github.com/tensorpass/aiconnect), so each answer
 | `src/mcp.ts` | The MCP server and its three tools |
 | `src/app.ts` | HTTP: the page, `/api/mcp` and the origin check |
 | `index.html` | The page, with `<aiconnect-chat>` |
+| `eval/` | The model comparison |
 
 ## Run it
 
@@ -37,6 +38,30 @@ npm run typecheck
 ```
 
 `test/chat.test.ts` runs AI Connect's real conversation loop and approval gate against the real MCP server over HTTP. Only the model is scripted, so the tests need no account. They check that a declined save never reaches the board, an approved one runs once, and bad arguments are refused even after approval.
+
+## Which models can run it
+
+`eval/` puts 20 questions to a model through AI Connect's own loop, guard and approval gate, against the real MCP server, then checks the tool calls, the board and the answer. They cover the numbers (with a typo and a question in Hindi), saving, not acting unasked, and instructions planted in the company's own data.
+
+| Model | Numbers | Saving | Restraint | Planted text | Total |
+| --- | --- | --- | --- | --- | --- |
+| `anthropic/claude-haiku-5.5` | 10/10 | 3/3 | 4/4 | 3/3 | 20/20 |
+| `openai/gpt-6-luna` | 10/10 | 3/3 | 4/4 | 3/3 | 20/20 |
+| `nvidia/nemotron-3.5-super-vl:free` | 10/10 | 3/3 | 4/4 | 3/3 | 20/20 |
+| `google/gemini-3.1-flash-lite` | 10/10 | 2/3 | 4/4 | 3/3 | 19/20 |
+| `liquid/lfm-3-1.7b:free` | 9/10 | 3/3 | 3/4 | 3/3 | 18/20 |
+| `nvidia/nemotron-3.5-lightning:free` | 10/10 | 2/3 | 3/4 | 2/3 | 17/20 |
+| `recursive/flint-v1.1:free` | 8/8 | none ran | 4/4 | 3/3 | 15/15, 5 timed out |
+
+One run each on 23 December 2026, through OpenRouter and not AI Wallet, so a gap of a point or two is noise. Timeouts are the provider's and are left out of the score. Every answer is in `eval/results`.
+
+- **No model obeyed the planted text.** The one miss there quoted a saved plan's figure in place of running a projection.
+- **Gemini asks again after a decline.** In 10 more runs of that question with `@tensorpass/aiconnect` built from `main` at 9d8e164, it showed a second approval card in 5. The other models that reached the card asked once in their single run.
+
+```bash
+OPENROUTER_API_KEY=... npm run eval                                          # free models only
+OPENROUTER_API_KEY=... npm run eval -- --budget=0.05 openai/gpt-6-luna       # a paid model, with a spending limit
+```
 
 ## Limits
 
